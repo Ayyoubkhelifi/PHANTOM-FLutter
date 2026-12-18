@@ -185,11 +185,6 @@ class _ScanScreenState extends State<ScanScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
         children: [
-          _ScopeCard(
-            blacklistedCount: blacklistedCount,
-            onManage: widget.onManageBlacklist,
-          ),
-          const SizedBox(height: 12),
           FilledButton.icon(
             onPressed: _scanning ? null : _scan,
             icon: _scanning
@@ -281,97 +276,6 @@ class _ScanScreenState extends State<ScanScreen> {
                 onTap: () => _handleNetworkTap(network),
               ),
             ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ScopeCard extends StatelessWidget {
-  const _ScopeCard({required this.blacklistedCount, required this.onManage});
-
-  final int blacklistedCount;
-  final VoidCallback onManage;
-
-  @override
-  Widget build(BuildContext context) {
-    final hasTargets = blacklistedCount > 0;
-
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 13, 14, 8),
-      decoration: BoxDecoration(
-        color: PhantomColors.panel,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(
-          color: hasTargets
-              ? PhantomColors.danger.withValues(alpha: 0.35)
-              : PhantomColors.line,
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(
-                Icons.block_outlined,
-                color: hasTargets ? PhantomColors.danger : PhantomColors.warning,
-                size: 20,
-              ),
-              const SizedBox(width: 11),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'UNAUTHORIZED NETWORKS',
-                      style: kMonoStyle.copyWith(
-                        color: hasTargets
-                            ? PhantomColors.danger
-                            : PhantomColors.warning,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1.3,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      hasTargets
-                          ? '$blacklistedCount blacklist${
-                              blacklistedCount == 1 ? '' : 's'
-                            }ed network${
-                              blacklistedCount == 1 ? '' : 's'
-                            } excluded from testing.'
-                          : 'No blacklisted networks. fh_ default SSIDs are testable unless added to the blacklist.',
-                      style: const TextStyle(
-                        color: PhantomColors.muted,
-                        fontSize: 12,
-                        height: 1.45,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              onPressed: onManage,
-              style: TextButton.styleFrom(
-                padding: EdgeInsets.zero,
-                minimumSize: const Size(0, 34),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-              icon: const Icon(Icons.tune, size: 15),
-              label: Text(
-                blacklistedCount > 0
-                    ? 'MANAGE BLACKLIST'
-                    : 'ADD BLACKLISTED NETWORKS',
-              ),
-            ),
-          ),
         ],
       ),
     );

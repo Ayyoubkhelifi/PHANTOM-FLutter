@@ -20,9 +20,9 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text('UNAUTHORIZED NETWORKS'), findsOneWidget);
     expect(find.text('SCAN NEARBY NETWORKS'), findsOneWidget);
     expect(find.text('No networks scanned yet'), findsOneWidget);
-    expect(find.text('ADD BLACKLISTED NETWORKS'), findsOneWidget);
+    expect(find.text('MANAGE BLACKLIST'), findsOneWidget);
+    expect(find.text('UNAUTHORIZED NETWORKS'), findsNothing);
   });
 }

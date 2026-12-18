@@ -25,7 +25,6 @@ class ConnectSheet extends StatefulWidget {
 }
 
 class _ConnectSheetState extends State<ConnectSheet> {
-  bool _confirmed = false;
   bool _busy = false;
   String? _error;
 
@@ -38,7 +37,7 @@ class _ConnectSheetState extends State<ConnectSheet> {
   }
 
   Future<void> _connect() async {
-    if (!_confirmed || _busy) return;
+    if (_busy) return;
 
     setState(() {
       _busy = true;
@@ -208,26 +207,6 @@ class _ConnectSheetState extends State<ConnectSheet> {
                   height: 1.45,
                 ),
               ),
-              const SizedBox(height: 6),
-              CheckboxListTile(
-                value: _confirmed,
-                onChanged: _busy
-                    ? null
-                    : (value) => setState(() => _confirmed = value ?? false),
-                controlAffinity: ListTileControlAffinity.leading,
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                activeColor: PhantomColors.neon,
-                checkColor: const Color(0xFF03110F),
-                title: Text(
-                  'I confirm I am authorized to test this network.',
-                  style: TextStyle(
-                    color: PhantomColors.inkDim,
-                    fontSize: 12,
-                    height: 1.4,
-                  ),
-                ),
-              ),
               if (_error != null) ...[
                 const SizedBox(height: 8),
                 Container(
@@ -251,7 +230,7 @@ class _ConnectSheetState extends State<ConnectSheet> {
               ],
               const SizedBox(height: 16),
               FilledButton.icon(
-                onPressed: _confirmed && !_busy ? _connect : null,
+                onPressed: _busy ? null : _connect,
                 icon: _busy
                     ? const SizedBox(
                         width: 16,
