@@ -30,7 +30,7 @@ class HistoryScreen extends StatelessWidget {
       builder: (dialogContext) => AlertDialog(
         title: const Text('Clear history?'),
         content: const Text(
-          'This removes every saved lab connection and password from secure storage on this device.',
+          'This removes every saved connection and password from secure storage on this device.',
         ),
         actions: [
           TextButton(
@@ -248,7 +248,7 @@ class _HistoryEmpty extends StatelessWidget {
           const Icon(Icons.history, color: PhantomColors.muted, size: 38),
           const SizedBox(height: 14),
           const Text(
-            'No lab connections yet',
+            'No connections yet',
             style: TextStyle(
               color: PhantomColors.ink,
               fontSize: 15,

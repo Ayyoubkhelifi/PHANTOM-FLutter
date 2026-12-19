@@ -3,9 +3,10 @@ import 'package:flutter/services.dart';
 import '../models/wifi_network.dart';
 
 class WifiException implements Exception {
-  const WifiException(this.message);
+  const WifiException(this.message, {this.code});
 
   final String message;
+  final String? code;
 
   @override
   String toString() => message;
@@ -41,11 +42,42 @@ class WifiService {
       });
       return networks;
     } on PlatformException catch (error) {
-      throw WifiException(_messageFor(error));
+      throw WifiException(_messageFor(error), code: error.code);
     } on MissingPluginException {
       throw const WifiException(
         'Wi-Fi scanning is only available in the Android build.',
       );
+    }
+  }
+
+  Future<bool> isLocationEnabled() async {
+    try {
+      final raw = await _channel.invokeMethod<Object?>('isLocationEnabled');
+      return raw == true;
+    } on PlatformException {
+      return true;
+    } on MissingPluginException {
+      return true;
+    }
+  }
+
+  Future<void> openLocationSettings() async {
+    try {
+      await _channel.invokeMethod<Object?>('openLocationSettings');
+    } on PlatformException {
+      // Settings could not be opened; the error stays visible on screen.
+    } on MissingPluginException {
+      // Not running on Android.
+    }
+  }
+
+  Future<void> openAppSettings() async {
+    try {
+      await _channel.invokeMethod<Object?>('openAppSettings');
+    } on PlatformException {
+      // Settings could not be opened; the error stays visible on screen.
+    } on MissingPluginException {
+      // Not running on Android.
     }
   }
 
@@ -73,7 +105,7 @@ class WifiService {
         message: 'Unexpected response from Android.',
       );
     } on PlatformException catch (error) {
-      throw WifiException(_messageFor(error));
+      throw WifiException(_messageFor(error), code: error.code);
     } on MissingPluginException {
       throw const WifiException(
         'Wi-Fi connection is only available in the Android build.',
@@ -93,6 +125,8 @@ class WifiService {
 
   String _messageFor(PlatformException error) {
     switch (error.code) {
+      case 'location_disabled':
+        return 'Location services are turned off. Turn on location to scan Wi-Fi networks.';
       case 'permission_denied':
         return 'Location and Nearby Wi-Fi permissions are required for Wi-Fi access.';
       case 'wifi_disabled':
@@ -100,11 +134,11 @@ class WifiService {
       case 'scan_busy':
         return 'A Wi-Fi scan is already running.';
       case 'connect_busy':
-        return 'A lab connection is already in progress.';
+        return 'A connection is already in progress.';
       case 'bad_args':
         return 'Missing router details for the connection request.';
       case 'connect_failed':
-        return error.message ?? 'Could not start the lab connection.';
+        return error.message ?? 'Could not start the connection.';
       default:
         return error.message ?? 'Wi-Fi operation failed (${error.code}).';
     }

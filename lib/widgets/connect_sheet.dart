@@ -32,7 +32,7 @@ class _ConnectSheetState extends State<ConnectSheet> {
     await Clipboard.setData(ClipboardData(text: widget.password));
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Derived lab password copied.')),
+      const SnackBar(content: Text('Password copied.')),
     );
   }
 
@@ -56,7 +56,7 @@ class _ConnectSheetState extends State<ConnectSheet> {
       if (!result.connected) {
         setState(() {
           _busy = false;
-          _error = result.message ?? 'The lab router did not accept the connection.';
+          _error = result.message ?? 'The router did not accept the connection.';
         });
         return;
       }
@@ -82,7 +82,7 @@ class _ConnectSheetState extends State<ConnectSheet> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = 'Could not complete the lab connection.';
+        _error = 'Could not complete the connection.';
       });
     }
   }
@@ -241,7 +241,7 @@ class _ConnectSheetState extends State<ConnectSheet> {
                         ),
                       )
                     : const Icon(Icons.wifi, size: 18),
-                label: Text(_busy ? 'CONNECTING…' : 'CONNECT TO LAB ROUTER'),
+                label: Text(_busy ? 'CONNECTING…' : 'CONNECT TO ROUTER'),
               ),
             ],
           ),

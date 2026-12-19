@@ -151,7 +151,7 @@ class _HomeShellState extends State<HomeShell> {
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  'LAB · HG6145F1',
+                  'HG6145F1',
                   style: kMonoStyle.copyWith(
                     color: PhantomColors.muted,
                     fontSize: 9,

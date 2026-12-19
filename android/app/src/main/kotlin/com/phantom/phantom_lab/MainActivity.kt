@@ -6,17 +6,20 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.location.LocationManager
 import android.net.ConnectivityManager
 import android.net.MacAddress
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import android.net.Uri
 import android.net.wifi.WifiManager
 import android.net.wifi.WifiNetworkSpecifier
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import io.flutter.embedding.android.FlutterActivity
@@ -56,6 +59,35 @@ class MainActivity : FlutterActivity() {
         ).setMethodCallHandler { call, result ->
             when (call.method) {
                 "scan" -> requestScan(result)
+                "isLocationEnabled" -> result.success(isLocationEnabled())
+                "openLocationSettings" -> {
+                    try {
+                        startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+                        result.success(true)
+                    } catch (error: Exception) {
+                        result.error(
+                            "settings_failed",
+                            error.message ?: "Could not open location settings.",
+                            null
+                        )
+                    }
+                }
+                "openAppSettings" -> {
+                    try {
+                        val intent = Intent(
+                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.parse("package:$packageName")
+                        )
+                        startActivity(intent)
+                        result.success(true)
+                    } catch (error: Exception) {
+                        result.error(
+                            "settings_failed",
+                            error.message ?: "Could not open app settings.",
+                            null
+                        )
+                    }
+                }
                 "connect" -> {
                     val ssid = call.argument<String>("ssid")
                     val bssid = call.argument<String>("bssid")
@@ -97,6 +129,17 @@ class MainActivity : FlutterActivity() {
             PackageManager.PERMISSION_GRANTED
     }
 
+    private fun isLocationEnabled(): Boolean {
+        val locationManager =
+            getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            locationManager.isLocationEnabled
+        } else {
+            locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER) ||
+                locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
+        }
+    }
+
     override fun onRequestPermissionsResult(
         requestCode: Int,
         permissions: Array<out String>,
@@ -133,6 +176,14 @@ class MainActivity : FlutterActivity() {
             result.error("wifi_disabled", "Wi-Fi is disabled.", null)
             return
         }
+        if (!isLocationEnabled()) {
+            result.error(
+                "location_disabled",
+                "Location services are turned off. Turn on location to scan Wi-Fi networks.",
+                null
+            )
+            return
+        }
 
         val missing = requiredPermissions().filter(::isDenied)
         if (missing.isNotEmpty()) {
@@ -149,6 +200,14 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun startScan(result: MethodChannel.Result) {
+        if (!isLocationEnabled()) {
+            result.error(
+                "location_disabled",
+                "Location services are turned off. Turn on location to scan Wi-Fi networks.",
+                null
+            )
+            return
+        }
         pendingScanResult = result
 
         val receiver = object : BroadcastReceiver() {
@@ -272,7 +331,7 @@ class MainActivity : FlutterActivity() {
         if (pendingConnectResult != null) {
             result.error(
                 "connect_busy",
-                "A lab connection is already in progress.",
+                "A connection is already in progress.",
                 null
             )
             return
@@ -290,7 +349,7 @@ class MainActivity : FlutterActivity() {
             return
         }
 
-        // Release any previous app-scoped lab connection before requesting a new one.
+        // Release any previous app-scoped connection before requesting a new one.
         disconnect()
         pendingConnectResult = result
 
@@ -318,7 +377,7 @@ class MainActivity : FlutterActivity() {
                     handler.post {
                         finishConnect(
                             false,
-                            "The lab router rejected the password, was not found, or the prompt was cancelled."
+                            "The router rejected the password, was not found, or the prompt was cancelled."
                         )
                     }
                 }
@@ -338,7 +397,7 @@ class MainActivity : FlutterActivity() {
             val timeout = Runnable {
                 finishConnect(
                     false,
-                    "Connection timed out before Android could join the lab router."
+                    "Connection timed out before Android could join the router."
                 )
             }
             connectTimeout = timeout
@@ -346,7 +405,7 @@ class MainActivity : FlutterActivity() {
         } catch (error: Exception) {
             finishConnect(
                 false,
-                error.message ?: "Could not start the lab connection."
+                error.message ?: "Could not start the connection."
             )
         }
     }
@@ -375,7 +434,7 @@ class MainActivity : FlutterActivity() {
         result?.success(
             mapOf(
                 "connected" to false,
-                "message" to (message ?: "Could not connect to the lab router.")
+                "message" to (message ?: "Could not connect to the router.")
             )
         )
     }
@@ -398,7 +457,7 @@ class MainActivity : FlutterActivity() {
         result?.success(
             mapOf(
                 "connected" to false,
-                "message" to "The lab connection attempt was cancelled."
+                "message" to "The connection attempt was cancelled."
             )
         )
     }

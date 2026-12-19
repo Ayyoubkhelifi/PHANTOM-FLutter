@@ -24,13 +24,16 @@ class ScanScreen extends StatefulWidget {
   State<ScanScreen> createState() => _ScanScreenState();
 }
 
-class _ScanScreenState extends State<ScanScreen> {
+class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
   final WifiService _wifi = WifiService();
   final LabBlacklist _blacklistService = LabBlacklist();
 
   List<WifiNetwork> _networks = [];
   bool _scanning = false;
   String? _error;
+  String? _errorCode;
+  bool? _locationEnabled;
+  bool _awaitingSettings = false;
   DateTime? _lastScan;
   String? _connectedSsid;
   _NetworkFilter _filter = _NetworkFilter.all;
@@ -47,7 +50,62 @@ class _ScanScreenState extends State<ScanScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _loadBlacklist();
+    _refreshLocationStatus();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    _handleResume();
+  }
+
+  Future<void> _refreshLocationStatus() async {
+    final enabled = await _wifi.isLocationEnabled();
+    if (!mounted) return;
+    setState(() {
+      _locationEnabled = enabled;
+      if (enabled && _errorCode == 'location_disabled') {
+        _error = null;
+        _errorCode = null;
+      }
+    });
+  }
+
+  Future<void> _handleResume() async {
+    final enabled = await _wifi.isLocationEnabled();
+    if (!mounted) return;
+
+    final shouldRescan = enabled && _awaitingSettings;
+    setState(() {
+      _locationEnabled = enabled;
+      if (enabled && _errorCode == 'location_disabled') {
+        _error = null;
+        _errorCode = null;
+      }
+    });
+
+    if (shouldRescan) {
+      _awaitingSettings = false;
+      _scan();
+    }
+  }
+
+  Future<void> _openLocationSettings() async {
+    _awaitingSettings = true;
+    await _wifi.openLocationSettings();
+  }
+
+  Future<void> _openAppSettings() async {
+    _awaitingSettings = true;
+    await _wifi.openAppSettings();
   }
 
   Future<void> _scan() async {
@@ -56,6 +114,7 @@ class _ScanScreenState extends State<ScanScreen> {
     setState(() {
       _scanning = true;
       _error = null;
+      _errorCode = null;
     });
 
     try {
@@ -65,12 +124,17 @@ class _ScanScreenState extends State<ScanScreen> {
         _networks = _ordered(networks);
         _lastScan = DateTime.now();
         _scanning = false;
+        _locationEnabled = true;
       });
     } on WifiException catch (error) {
       if (!mounted) return;
       setState(() {
         _scanning = false;
         _error = error.message;
+        _errorCode = error.code;
+        if (error.code == 'location_disabled') {
+          _locationEnabled = false;
+        }
       });
     }
   }
@@ -176,6 +240,18 @@ class _ScanScreenState extends State<ScanScreen> {
     final fhCount = _networks.where((n) => n.isFiberHomeDefaultSsid).length;
     final blacklistedCount =
         _networks.where((n) => _isBlacklisted(n)).length;
+    final showLocationBanner =
+        _locationEnabled == false && _errorCode != 'location_disabled';
+    final errorActionLabel = _errorCode == 'location_disabled'
+        ? 'OPEN LOCATION SETTINGS'
+        : _errorCode == 'permission_denied'
+            ? 'OPEN APP SETTINGS'
+            : null;
+    final errorAction = _errorCode == 'location_disabled'
+        ? _openLocationSettings
+        : _errorCode == 'permission_denied'
+            ? _openAppSettings
+            : null;
 
     return RefreshIndicator(
       onRefresh: _scan,
@@ -185,6 +261,15 @@ class _ScanScreenState extends State<ScanScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
         children: [
+          if (showLocationBanner) ...[
+            _ErrorBox(
+              message:
+                  'Location services are turned off. Turn on location to scan Wi-Fi networks.',
+              actionLabel: 'OPEN LOCATION SETTINGS',
+              onAction: _openLocationSettings,
+            ),
+            const SizedBox(height: 12),
+          ],
           FilledButton.icon(
             onPressed: _scanning ? null : _scan,
             icon: _scanning
@@ -208,7 +293,11 @@ class _ScanScreenState extends State<ScanScreen> {
           ],
           if (_error != null) ...[
             const SizedBox(height: 12),
-            _ErrorBox(message: _error!),
+            _ErrorBox(
+              message: _error!,
+              actionLabel: errorActionLabel,
+              onAction: errorAction,
+            ),
           ],
           const SizedBox(height: 18),
           Row(
@@ -328,38 +417,65 @@ class _ConnectedBanner extends StatelessWidget {
 }
 
 class _ErrorBox extends StatelessWidget {
-  const _ErrorBox({required this.message});
+  const _ErrorBox({
+    required this.message,
+    this.actionLabel,
+    this.onAction,
+  });
 
   final String message;
+  final String? actionLabel;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
       decoration: BoxDecoration(
         color: PhantomColors.danger.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(6),
         border: Border.all(color: PhantomColors.danger.withValues(alpha: 0.45)),
       ),
-      child: Row(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(
-            Icons.warning_amber_rounded,
-            color: PhantomColors.danger,
-            size: 18,
-          ),
-          const SizedBox(width: 9),
-          Expanded(
-            child: Text(
-              message,
-              style: kMonoStyle.copyWith(
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(
+                Icons.warning_amber_rounded,
                 color: PhantomColors.danger,
-                fontSize: 11,
-                height: 1.45,
+                size: 18,
               ),
-            ),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Text(
+                  message,
+                  style: kMonoStyle.copyWith(
+                    color: PhantomColors.danger,
+                    fontSize: 11,
+                    height: 1.45,
+                  ),
+                ),
+              ),
+            ],
           ),
+          if (actionLabel != null && onAction != null)
+            Padding(
+              padding: const EdgeInsets.only(left: 27, top: 2),
+              child: TextButton.icon(
+                onPressed: onAction,
+                style: TextButton.styleFrom(
+                  padding: EdgeInsets.zero,
+                  minimumSize: const Size(0, 34),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                icon: const Icon(Icons.settings, size: 15),
+                label: Text(actionLabel!),
+              ),
+            )
+          else
+            const SizedBox(height: 6),
         ],
       ),
     );

@@ -218,7 +218,7 @@ class BlacklistScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 5),
                       Text(
-                        'PHANTOM LAB tests any fh_ default SSID found during scans. Blacklisted BSSIDs are skipped and never tested.',
+                        'PHANTOM tests any fh_ default SSID found during scans. Blacklisted BSSIDs are skipped and never tested.',
                         style: const TextStyle(
                           color: PhantomColors.inkDim,
                           fontSize: 12,
